@@ -1,0 +1,44 @@
+name: Unzip and Commit
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release asset
+        uses: robinraju/release-downloader@v1.11
+        with:
+          repository: ${{ github.repository }}
+          latest: true
+          fileName: "*.zip"
+          extract: true
+          out-file-path: "./temp"
+
+      - name: Move files to root
+        run: |
+          # Временная папка для распакованных файлов
+          if [ -d "temp" ]; then
+            # Копируем всё содержимое в корень 
+            # (заменяя существующие файлы, но сохраняя папку .git)
+            cp -rf temp/* . 2>/dev/null || true
+            cp -rf temp/.[!.]* . 2>/dev/null || true
+            echo "✅ Files extracted to root"
+          fi
+          
+          # Показываем, что получилось
+          ls -la
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Unzip project files from release" || echo "No changes to commit"
+          git push
